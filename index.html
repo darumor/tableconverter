@@ -22,18 +22,12 @@
       display: flex;
       align-items: baseline;
       gap: 1rem;
+      flex-shrink: 0;
     }
 
-    h1 {
-      font-size: 1.25rem;
-      font-weight: 600;
-      color: #f8fafc;
-    }
+    h1 { font-size: 1.25rem; font-weight: 600; color: #f8fafc; }
 
-    .subtitle {
-      font-size: 0.8rem;
-      color: #475569;
-    }
+    .subtitle { font-size: 0.8rem; color: #475569; }
 
     .panels {
       flex: 1;
@@ -65,14 +59,56 @@
       color: #475569;
     }
 
+    .fmt-badge {
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.1rem 0.45rem;
+      border-radius: 0.25rem;
+      background: #1e2d47;
+      color: #60a5fa;
+      border: 1px solid #2a3f65;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .fmt-badge.visible { opacity: 1; }
+
     .status {
       font-size: 0.75rem;
       color: #475569;
       transition: color 0.2s;
     }
-    .status.ok   { color: #4ade80; }
-    .status.err  { color: #f87171; }
-    .status.info { color: #60a5fa; }
+    .status.ok  { color: #4ade80; }
+    .status.err { color: #f87171; }
+
+    /* ── Output format tabs ── */
+    .tabs {
+      display: flex;
+      gap: 0.25rem;
+    }
+
+    .tab {
+      padding: 0.15rem 0.6rem;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0.35rem;
+      color: #475569;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab:hover { color: #94a3b8; border-color: #2d3a52; }
+
+    .tab.active {
+      background: #1e2d47;
+      border-color: #3b5bdb;
+      color: #93b4f7;
+    }
 
     textarea {
       flex: 1;
@@ -87,23 +123,21 @@
       resize: none;
       outline: none;
       tab-size: 4;
+      white-space: pre;
+      overflow-wrap: normal;
+      overflow-x: auto;
       transition: border-color 0.15s;
       min-height: 0;
     }
 
-    textarea:focus {
-      border-color: #3b5bdb;
-    }
+    textarea:focus { border-color: #3b5bdb; }
 
     textarea[readonly] {
       background: #13171f;
       color: #94a3b8;
       cursor: default;
     }
-
-    textarea[readonly]:focus {
-      border-color: #252d3d;
-    }
+    textarea[readonly]:focus { border-color: #252d3d; }
 
     button {
       padding: 0.2rem 0.65rem;
@@ -115,7 +149,6 @@
       cursor: pointer;
       transition: all 0.15s;
     }
-
     button:hover { background: #252d3d; color: #cbd5e1; }
 
     button.copied {
@@ -124,13 +157,16 @@
       color: #4ade80;
     }
 
-    /* ── Expanded / fullscreen panel ── */
-    .panels.has-expanded {
-      grid-template-columns: 1fr;
+    /* ── Expand / fullscreen ── */
+    button.expand-btn {
+      font-size: 0.85rem;
+      padding: 0.15rem 0.5rem;
+      line-height: 1;
     }
-
-    .panel.hidden {
-      display: none;
+    button.expand-btn.active {
+      background: #1e2d47;
+      border-color: #3b5bdb;
+      color: #93b4f7;
     }
 
     .panel.expanded {
@@ -144,35 +180,30 @@
       gap: 0.5rem;
     }
 
-    button.expand-btn {
-      font-size: 0.85rem;
-      padding: 0.15rem 0.5rem;
-      line-height: 1;
-    }
-
-    button.expand-btn.active {
-      background: #1e2d47;
-      border-color: #3b5bdb;
-      color: #93b4f7;
-    }
+    .panel.hidden { display: none; }
   </style>
 </head>
 <body>
   <header>
     <h1>Table Converter</h1>
-    <span class="subtitle">ASCII → Markdown</span>
+    <span class="subtitle">ASCII · Markdown · CSV · HTML</span>
   </header>
 
   <div class="panels">
-    <div class="panel">
+
+    <!-- Input -->
+    <div class="panel" id="input-panel">
       <div class="panel-header">
-        <span class="panel-label">Input</span>
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <span class="panel-label">Input</span>
+          <span class="fmt-badge" id="input-fmt"></span>
+        </div>
         <span style="display:flex;align-items:center;gap:0.5rem">
           <span class="status" id="status"></span>
           <button class="expand-btn" id="expand-input" title="Expand">⤢</button>
         </span>
       </div>
-      <textarea id="input" spellcheck="false" placeholder="Paste an ASCII table here…
+      <textarea id="input" spellcheck="false" placeholder="Paste a table in any format…
 
 +----------+----------+----------+
 | Column 1 | Column 2 | Column 3 |
@@ -182,157 +213,267 @@
 +----------+----------+----------+"></textarea>
     </div>
 
-    <div class="panel">
+    <!-- Output -->
+    <div class="panel" id="output-panel">
       <div class="panel-header">
-        <span class="panel-label">Output — Markdown</span>
+        <div class="tabs" id="tabs">
+          <button class="tab" data-fmt="ascii">ASCII</button>
+          <button class="tab active" data-fmt="markdown">Markdown</button>
+          <button class="tab" data-fmt="csv">CSV</button>
+          <button class="tab" data-fmt="html">HTML</button>
+        </div>
         <span style="display:flex;gap:0.5rem">
           <button id="copy-btn">Copy</button>
           <button class="expand-btn" id="expand-output" title="Expand">⤢</button>
         </span>
       </div>
-      <textarea id="output" readonly spellcheck="false" placeholder="Markdown output appears here…"></textarea>
+      <textarea id="output" readonly spellcheck="false" placeholder="Output appears here…"></textarea>
     </div>
+
   </div>
 
   <script>
-    // ─── Parser ──────────────────────────────────────────────────────────────
+    // ─── Format detection ─────────────────────────────────────────────────────
+
+    const FORMAT_LABELS = { ascii: 'ASCII', markdown: 'Markdown', csv: 'CSV', html: 'HTML' };
+
+    function detectFormat(text) {
+      const t = text.trim();
+      if (!t) return null;
+      if (/<tr[\s>]/i.test(t))                                     return 'html';
+      if (/^[+┌├└╞╔╠╚]/.test(t))                                  return 'ascii';
+      if (/^\|.+\|/m.test(t) && /^\|[\s\-:]+(\|[\s\-:]+)*\|/m.test(t)) return 'markdown';
+      return 'csv';
+    }
+
+    // ─── Parsers → string[][] ─────────────────────────────────────────────────
 
     const BORDER_RE = [
-      /^\+[-=+]+\+\s*$/,                          // +---+---+
-      /^[┌├└╞].*[┐┤┘╡]\s*$/,                     // ┌──┬──┐  ├──┼──┤  └──┴──┘
-      /^[╔╠╚].*[╗╣╝]\s*$/,                        // ╔══╦══╗  ╠══╬══╣  ╚══╩══╝
-      /^\|[\s\-:]+(\|[\s\-:]+)*\|\s*$/,           // |---|---| (MD separator)
+      /^\+[-=+]+\+$/,
+      /^[┌├└╞].*[┐┤┘╡]$/,
+      /^[╔╠╚].*[╗╣╝]$/,
     ];
 
-    function isBorderLine(line) {
-      const t = line.trim();
-      return BORDER_RE.some(re => re.test(t));
+    function isBorderLine(t) { return BORDER_RE.some(re => re.test(t)); }
+
+    function isDataLine(t) {
+      return (t.startsWith('|') || t.startsWith('│') || t.startsWith('║')) &&
+             (t.endsWith('|')   || t.endsWith('│')   || t.endsWith('║'));
     }
 
-    function isDataLine(line) {
-      const t = line.trim();
-      return (
-        (t.startsWith('|') || t.startsWith('│') || t.startsWith('║')) &&
-        (t.endsWith('|')   || t.endsWith('│')   || t.endsWith('║'))
-      );
+    function splitCells(line) {
+      return line.trim().split(/[|│║]/).slice(1, -1).map(c => c.trim());
     }
 
-    function parseRow(line) {
-      return line.trim()
-        .split(/[|│║]/)
-        .slice(1, -1)
-        .map(c => c.trim());
+    function parseAscii(text) {
+      const rows = [];
+      for (const line of text.split('\n')) {
+        const t = line.trim();
+        if (!t || isBorderLine(t)) continue;
+        if (isDataLine(t)) rows.push(splitCells(t));
+      }
+      return rows;
+    }
+
+    function parseMarkdown(text) {
+      const rows = [];
+      const SEP = /^\|[\s\-:]+(\|[\s\-:]+)*\|$/;
+      for (const line of text.split('\n')) {
+        const t = line.trim();
+        if (!t || SEP.test(t)) continue;
+        if (t.startsWith('|') && t.endsWith('|')) rows.push(splitCells(t));
+      }
+      return rows;
+    }
+
+    function parseCsvLine(line) {
+      const cells = [];
+      let i = 0;
+      while (i <= line.length) {
+        if (i === line.length) { cells.push(''); break; }
+        if (line[i] === '"') {
+          let val = ''; i++;
+          while (i < line.length) {
+            if (line[i] === '"' && line[i + 1] === '"') { val += '"'; i += 2; }
+            else if (line[i] === '"') { i++; break; }
+            else val += line[i++];
+          }
+          cells.push(val);
+          if (line[i] === ',') i++;
+        } else {
+          const end = line.indexOf(',', i);
+          if (end === -1) { cells.push(line.slice(i).trim()); break; }
+          cells.push(line.slice(i, end).trim());
+          i = end + 1;
+        }
+      }
+      return cells;
+    }
+
+    function parseCsv(text) {
+      return text.split('\n').filter(l => l.trim()).map(parseCsvLine);
+    }
+
+    function parseHtml(text) {
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      return [...doc.querySelectorAll('tr')]
+        .map(tr => [...tr.querySelectorAll('td, th')].map(c => c.textContent.trim()))
+        .filter(r => r.length > 0);
     }
 
     function parse(text) {
-      const lines = text.split('\n');
-      let headers = null;
-      const rows = [];
-      let borderCount = 0;
-
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        if (isBorderLine(line)) {
-          borderCount++;
-        } else if (isDataLine(line)) {
-          const cells = parseRow(line);
-          if (borderCount <= 1) {
-            if (!headers) headers = cells;
-            // skip duplicate header lines (rare, but possible)
-          } else {
-            rows.push(cells);
-          }
-        }
+      const fmt = detectFormat(text);
+      if (!fmt) return null;
+      let rows;
+      switch (fmt) {
+        case 'ascii':    rows = parseAscii(text);    break;
+        case 'markdown': rows = parseMarkdown(text); break;
+        case 'csv':      rows = parseCsv(text);      break;
+        case 'html':     rows = parseHtml(text);     break;
       }
-
-      if (!headers || headers.length === 0) return null;
-      return { headers, rows };
+      return { fmt, rows };
     }
 
-    // ─── Renderer ────────────────────────────────────────────────────────────
+    // ─── Renderers ────────────────────────────────────────────────────────────
 
-    function toMarkdown({ headers, rows }) {
-      const n = headers.length;
-
-      // normalise all rows to same column count
-      const normalised = rows.map(r => {
-        const out = [];
-        for (let i = 0; i < n; i++) out.push(r[i] ?? '');
-        return out;
-      });
-
-      // column widths (minimum 3 for the --- separator)
-      const widths = headers.map((h, i) =>
-        Math.max(3, h.length, ...normalised.map(r => r[i].length))
+    function colWidths(rows) {
+      const n = Math.max(...rows.map(r => r.length));
+      return Array.from({ length: n }, (_, i) =>
+        Math.max(1, ...rows.map(r => (r[i] ?? '').length))
       );
-
-      const pad = (s, w) => s + ' '.repeat(w - s.length);
-
-      const headerLine = '| ' + headers.map((h, i) => pad(h, widths[i])).join(' | ') + ' |';
-      const sepLine    = '| ' + widths.map(w => '-'.repeat(w)).join(' | ') + ' |';
-      const bodyLines  = normalised.map(row =>
-        '| ' + headers.map((_, i) => pad(row[i], widths[i])).join(' | ') + ' |'
-      );
-
-      return [headerLine, sepLine, ...bodyLines].join('\n');
     }
 
-    // ─── Wiring ──────────────────────────────────────────────────────────────
+    function padR(s, w) { return s + ' '.repeat(w - s.length); }
 
-    const inputEl  = document.getElementById('input');
-    const outputEl = document.getElementById('output');
-    const statusEl = document.getElementById('status');
-    const copyBtn  = document.getElementById('copy-btn');
+    function renderAscii(rows) {
+      if (!rows.length) return '';
+      const w = colWidths(rows);
+      const border = '+' + w.map(x => '-'.repeat(x + 2)).join('+') + '+';
+      const line = row => '| ' + w.map((x, i) => padR(row[i] ?? '', x)).join(' | ') + ' |';
+      return [border, ...rows.map(line), border].join('\n');
+    }
+
+    function renderMarkdown(rows) {
+      if (!rows.length) return '';
+      const w = colWidths(rows).map(x => Math.max(x, 3));
+      const line = row => '| ' + w.map((x, i) => padR(row[i] ?? '', x)).join(' | ') + ' |';
+      const sep  = '| ' + w.map(x => '-'.repeat(x)).join(' | ') + ' |';
+      return [line(rows[0]), sep, ...rows.slice(1).map(line)].join('\n');
+    }
+
+    function renderCsv(rows) {
+      return rows.map(row =>
+        row.map(cell => {
+          if (/[,"\n]/.test(cell)) return '"' + cell.replace(/"/g, '""') + '"';
+          return cell;
+        }).join(',')
+      ).join('\n');
+    }
+
+    function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function renderHtml(rows) {
+      if (!rows.length) return '';
+      return ['<table>',
+        ...rows.map(r => '  <tr>' + r.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>'),
+      '</table>'].join('\n');
+    }
+
+    const renderers = { ascii: renderAscii, markdown: renderMarkdown, csv: renderCsv, html: renderHtml };
+
+    // ─── State & wiring ───────────────────────────────────────────────────────
+
+    const inputEl     = document.getElementById('input');
+    const outputEl    = document.getElementById('output');
+    const statusEl    = document.getElementById('status');
+    const fmtBadge    = document.getElementById('input-fmt');
+    const copyBtn     = document.getElementById('copy-btn');
+    const tabsEl      = document.getElementById('tabs');
+
+    let currentRows = null;
+    let outputFmt = 'markdown';
 
     function convert() {
       const raw = inputEl.value;
 
       if (!raw.trim()) {
+        currentRows = null;
         outputEl.value = '';
         statusEl.textContent = '';
         statusEl.className = 'status';
+        fmtBadge.textContent = '';
+        fmtBadge.classList.remove('visible');
         return;
       }
 
-      const parsed = parse(raw);
+      const result = parse(raw);
 
-      if (!parsed) {
+      if (!result || !result.rows.length) {
+        currentRows = null;
         outputEl.value = '';
         statusEl.textContent = 'No table detected';
         statusEl.className = 'status err';
+        fmtBadge.textContent = '';
+        fmtBadge.classList.remove('visible');
         return;
       }
 
-      outputEl.value = toMarkdown(parsed);
-      const rowWord = parsed.rows.length === 1 ? 'row' : 'rows';
-      statusEl.textContent = `${parsed.headers.length} cols · ${parsed.rows.length} ${rowWord}`;
+      currentRows = result.rows;
+      fmtBadge.textContent = FORMAT_LABELS[result.fmt];
+      fmtBadge.classList.add('visible');
+
+      const n = currentRows.length;
+      const cols = Math.max(...currentRows.map(r => r.length));
+      statusEl.textContent = `${cols} cols · ${n} row${n === 1 ? '' : 's'}`;
       statusEl.className = 'status ok';
+
+      render();
     }
+
+    function render() {
+      if (!currentRows) return;
+      outputEl.value = renderers[outputFmt](currentRows);
+    }
+
+    // Tab switching
+    tabsEl.addEventListener('click', e => {
+      const tab = e.target.closest('.tab');
+      if (!tab) return;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      outputFmt = tab.dataset.fmt;
+      render();
+    });
 
     inputEl.addEventListener('input', convert);
 
-    // ─── Expand / collapse ───────────────────────────────────────────────────
+    copyBtn.addEventListener('click', () => {
+      if (!outputEl.value) return;
+      navigator.clipboard.writeText(outputEl.value).then(() => {
+        copyBtn.textContent = 'Copied!';
+        copyBtn.classList.add('copied');
+        setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('copied'); }, 1500);
+      });
+    });
 
-    const panelsEl      = document.querySelector('.panels');
-    const inputPanel    = document.getElementById('input').closest('.panel');
-    const outputPanel   = document.getElementById('output').closest('.panel');
-    const expandInputBtn  = document.getElementById('expand-input');
-    const expandOutputBtn = document.getElementById('expand-output');
+    // ─── Expand / collapse ────────────────────────────────────────────────────
 
+    const panelsEl       = document.querySelector('.panels');
+    const inputPanel     = document.getElementById('input-panel');
+    const outputPanel    = document.getElementById('output-panel');
+    const expandInputBtn = document.getElementById('expand-input');
+    const expandOutputBtn= document.getElementById('expand-output');
     let expandedPanel = null;
 
     function expand(panel, btn) {
       if (expandedPanel === panel) {
-        // collapse
         panel.classList.remove('expanded');
         btn.classList.remove('active');
         btn.textContent = '⤢';
         inputPanel.classList.remove('hidden');
         outputPanel.classList.remove('hidden');
-        panelsEl.classList.remove('has-expanded');
         expandedPanel = null;
       } else {
-        // collapse any current
         if (expandedPanel) {
           expandedPanel.classList.remove('expanded');
           expandInputBtn.classList.remove('active');
@@ -345,10 +486,7 @@
         panel.classList.add('expanded');
         btn.classList.add('active');
         btn.textContent = '⤡';
-        // hide the other panel (it's behind the fixed overlay anyway, but keeps layout clean)
-        const other = panel === inputPanel ? outputPanel : inputPanel;
-        other.classList.add('hidden');
-        panelsEl.classList.add('has-expanded');
+        (panel === inputPanel ? outputPanel : inputPanel).classList.add('hidden');
         expandedPanel = panel;
         panel.querySelector('textarea').focus();
       }
@@ -356,25 +494,10 @@
 
     expandInputBtn.addEventListener('click',  () => expand(inputPanel,  expandInputBtn));
     expandOutputBtn.addEventListener('click', () => expand(outputPanel, expandOutputBtn));
-
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && expandedPanel) {
-        const btn = expandedPanel === inputPanel ? expandInputBtn : expandOutputBtn;
-        expand(expandedPanel, btn);
+        expand(expandedPanel, expandedPanel === inputPanel ? expandInputBtn : expandOutputBtn);
       }
-    });
-
-    copyBtn.addEventListener('click', () => {
-      const text = outputEl.value;
-      if (!text) return;
-      navigator.clipboard.writeText(text).then(() => {
-        copyBtn.textContent = 'Copied!';
-        copyBtn.classList.add('copied');
-        setTimeout(() => {
-          copyBtn.textContent = 'Copy';
-          copyBtn.classList.remove('copied');
-        }, 1500);
-      });
     });
   </script>
 </body>
